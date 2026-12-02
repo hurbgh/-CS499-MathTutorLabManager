@@ -1,29 +1,121 @@
-import { useState } from "react";
-import Navbar from "./components/Navbar";
-import Home from "./components/Home";
-import "./App.css"
-import StudentSignIn from "./components/StudentSignIn";
-import { sessionAttendance } from "./data/mockData";
-import TutorSignIn from "./components/TutorSignIn";
-import AdminDashboard from "./components/AdminDashboard";
+import { useEffect, useState } from 'react';
+import { Routes, Route, NavLink } from 'react-router';
+import Home from './components/Home';
+import StudentSignIn from './components/StudentSignIn';
+import TutorSignIn from './components/TutorSignIn';
+import AdminDashboard from './components/AdminDashboard';
+import { sessionAttendance } from './data/mockData';
+import './App.css';
 
-export default function App(){
-    const [tutorSessions,setTutorSessions]=useState([]);
-    const [view,setView]=useState("home");
-    const [records,setRecords]=useState(sessionAttendance);
-    function handleClockIn(record){
-        setTutorSessions([...tutorSessions,record])
+export default function App() {
+  const [records, setRecords] = useState([]);
+  const [tutorSessions, setTutorSessions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    async function loadData() {
+      try {
+        const [sessionsRes, tutorsRes] = await Promise.all([
+          fetch('/api/sessions'),
+          fetch('/api/tutors/attendance'),
+        ]);
+
+        if (!sessionsRes.ok) throw new Error('Could not load session records');
+        if (!tutorsRes.ok) throw new Error('Could not load tutor attendance');
+
+        const sessionsData = await sessionsRes.json();
+        const tutorsData = await tutorsRes.json();
+
+        setRecords(sessionsData);
+        setTutorSessions(tutorsData);
+        setError('');
+      } catch (err) {
+        // Fallback so UI still shows records if backend is not running
+        setRecords(sessionAttendance);
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
     }
-    function handleSignIn(record){
-        setRecords([...records,record]);
+    loadData();
+  }, []);
+
+  async function handleSignIn(newRecord) {
+    try {
+      const res = await fetch('/api/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newRecord),
+      });
+      if (!res.ok) throw new Error('Could not save student sign-in');
+      const created = await res.json();
+      setRecords((prev) => [created, ...prev]);
+      setError('');
+    } catch (err) {
+      setError(err.message);
     }
-    return(
-        <div>
-            <Navbar currentView={view} onSelect={setView}/>
-            {view === "home"&&<Home/>}
-            {view === "student"&&<StudentSignIn onSignIn={handleSignIn}/>}
-            {view === "tutor"&&<TutorSignIn onClockIn={handleClockIn}/>}
-            {view === "admin"&&<AdminDashboard records={records} tutorSessions={tutorSessions}/>}
-        </div>
-    )
+  }
+
+  async function handleClockIn(tutorRecord) {
+    try {
+      const res = await fetch('/api/tutors/clock-in', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tutor_email_id: tutorRecord.tutor_email_id,
+          date: tutorRecord.date,
+        }),
+      });
+      if (!res.ok) throw new Error('Could not save tutor clock-in');
+      const saved = await res.json();
+      setTutorSessions((prev) => [{ ...saved, arrival: tutorRecord.arrival }, ...prev]);
+      setError('');
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleDeleteRecord(sessionId) {
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) throw new Error('Could not delete record');
+      setRecords((prev) => prev.filter((r) => r.session_ID !== sessionId));
+      setError('');
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  return (
+    <div className="app">
+      <nav className="navbar">
+        <NavLink to="/" end>Home</NavLink>
+        <NavLink to="/student">Student Sign-In</NavLink>
+        <NavLink to="/tutor">Tutor Sign-In</NavLink>
+        <NavLink to="/admin">Admin Dashboard</NavLink>
+      </nav>
+
+      {error && <p role="alert" className="error">{error}</p>}
+
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/student" element={<StudentSignIn onSignIn={handleSignIn} />} />
+        <Route path="/tutor" element={<TutorSignIn onClockIn={handleClockIn} />} />
+        <Route
+          path="/admin"
+          element={
+            <AdminDashboard
+              records={records}
+              tutorSessions={tutorSessions}
+              loading={loading}
+              onDelete={handleDeleteRecord}
+            />
+          }
+        />
+      </Routes>
+    </div>
+  );
 }

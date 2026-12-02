@@ -41,7 +41,7 @@ export default function AdminDashboard({records,tutorSessions}){
                 </tbody>
             </table>
             {filtered.length===0&&<p>No records mach your search.</p>}
-            <h3>Tutor Sessions Today</h3>
+            <h3>Tutor Sessions</h3>
             {tutorSessions.length===0&&<p>No tutors have clicked in yet.</p>}
             <ul>
                 {tutorSessions.map((t)=>(
