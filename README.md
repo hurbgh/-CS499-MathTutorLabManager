@@ -1,4 +1,61 @@
 # -CS499-MathTutorLabManager
+## Milestone 3
+Live prototype: https://hurbgh.github.io/-CS499-MathTutorLabManager/
+Note: It does not work because my database is not uploaded with it.
+
+AI disclosure: Because this is was new to me, and surpringly harder. I got help from Google Gemini with writing my translation of python to REACT for doing the CRUD with the database. I wrote code and got help with syntax and structuring and spelling errors that prevented my queries from running
+
+Setup:
+To set up database download and follow the instructions in the making the database.docx from https://github.com/hurbgh/TutorLab-Management-System.
+
+Fontend:
+Made with React, Vite and React Router. It provides navigation across Home, Student Sign-In, Tutor Sign-In, and Admin Dashboard views. App.jsx uses the fetch inside useEffect and action handlers to load session and tutor attendance records, submit new student sign-ins and tutor clock-ins, update sessions, and delete session records.
+
+Backend:
+Made with Node.js and Expres on port 3001, using cors for cross-origin requests, dotenv and pg for PostgreSQL connection pooling, and parameterized queries for database operations.
+
+To make this in your own computer:
+1. Follow the instructions in the word document called making the database.docx from https://github.com/hurbgh/TutorLab-Management-System. Because it uses the database I made from a previous course.
+2. Then open a terminal in server/ and install dependencies:
+bash npm install
+
+make a server/.env file with:
+PGHOST=localhost
+PGPORT=5432
+PGDATABASE=your_database_name
+PGUSER=your_postgres_user
+PGPASSWORD=your_postgres_password
+
+Then start the API server:
+npm start
+
+Open a terminal in the rot folder and run:
+npm install
+
+Then run the vite development server:
+npm run dev
+
+REST API endpoints:
+GET /api/sessions — Returns all student session attendance records ordered by most recent session.
+
+POST /api/sessions — Inserts a new student sign-in record into session_attendance and returns the created row.
+
+PATCH /api/sessions/:id — Updates fields on an existing session.
+
+DELETE /api/sessions/:id — Deletes a session record from session_attendance by session_id.
+
+POST /api/tutors/clock-in — Inserts or updates a tutor clock-in record in tutor_attendance.
+
+GET /api/tutors/attendance — Returns tutor attendance records from tutor_attendance.
+
+Database Tables:
+student: Stores student records (student_email_id, full_name, athlete)
+tutor: Stores tutor profiles (tutor_email_id, full_name, phone_number)
+classes: Stores available math courses (class_id, class_name)
+enrollment: Tracks student class enrollments (class_id, section, semester, student_email_id, professor)
+session_attendance: Stores student tutoring visits (session_id, date, student_email_id, arrival, departure, class_id, tutor_email_id)
+tutor_attendance: Stores tutor shift clock-ins and attendance (date, arrival, departure, tutor_email_id)
+
 ## Milestone 2
 Live prototype: https://hurbgh.github.io/-CS499-MathTutorLabManager/
 
