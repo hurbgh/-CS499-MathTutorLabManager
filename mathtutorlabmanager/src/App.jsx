@@ -41,19 +41,23 @@ export default function App() {
     loadData();
   }, []);
 
-  async function handleSignIn(newRecord) {
+    async function handleSignIn(newRecord) {
     try {
       const res = await fetch('/api/sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newRecord),
       });
-      if (!res.ok) throw new Error('Could not save student sign-in');
-      const created = await res.json();
-      setRecords((prev) => [created, ...prev]);
+      const data = await res.json().catch(() => ({})); // server's error: "..." message if any
+      if (!res.ok) {
+        // Shows the server real message, example: "This student is already signed in today"
+        setError(data.error || 'Could not save student sign-in');
+        return;
+      }
+      setRecords((prev) => [data, ...prev]);
       setError('');
     } catch (err) {
-      setError(err.message);
+      setError('Could not reach the server.');
     }
   }
 
@@ -67,12 +71,15 @@ export default function App() {
           date: tutorRecord.date,
         }),
       });
-      if (!res.ok) throw new Error('Could not save tutor clock-in');
-      const saved = await res.json();
-      setTutorSessions((prev) => [{ ...saved, arrival: tutorRecord.arrival }, ...prev]);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || 'Could not save tutor clock-in');
+        return;
+      }
+      setTutorSessions((prev) => [{ ...data, arrival: tutorRecord.arrival }, ...prev]);
       setError('');
     } catch (err) {
-      setError(err.message);
+      setError('Could not reach the server.');
     }
   }
 

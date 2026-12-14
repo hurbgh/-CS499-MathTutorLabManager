@@ -1,4 +1,150 @@
 # -CS499-MathTutorLabManager
+## Milestone 4
+This is a tutoring service manager for a mathematics tutoring lab. Students sign in when they arrive for tutoring and pick the course they came for help with, tutors clock in and out of their shifts so their work hours get recorded, and professors/admins can view all the attendance records, filter them, and search by student or class. I originally made this exact project in my databases course as a Python command line app with the same PostgreSQL database, so this is that same system rebuilt as a real website (React + Express + PostgreSQL) with a proper GUI.
+
+It solves the problem of paper sign-in sheets: bad handwriting, forgotten signatures, people signing for friends who were not there, and professors having to dig through stacks of sheets to see if a student came to tutoring.
+
+![Student sign in page](newImages\Screenshot_13-12-2026_203432_localhost.jpeg)
+![Tutor Clock in page](newImages\Screenshot_13-12-2026_203619_localhost.jpeg)
+![Admin dashboard](newImages\Screenshot_13-12-2026_203648_localhost.jpeg)
+
+
+## Technologies Used
+
+- Frontend: React, Vite, React Router
+- Backend: Node.js, Express
+- Database: PostgreSQL (pg library with connection pooling)
+- Other: cors, dotenv
+- Testing: Vitest, Supertest
+
+## Features
+
+- Student sign in: student types their email ID and full name, gets verified against the roster, then searches and picks the course they came for, then confirms. (3 stages like my original CLI app.)
+- Student sign out: student types their email ID, the server stamps the departure time on today's open session.
+- Duplicate sign in prevention: if the student is already signed in today the server rejects it with a 409 "already signed in" error. I found out the hard way this was needed, see known issues.
+- Tutor clock in and clock out: tutor clock in with their email ID, clock out stamps the departure time on today's shift.
+- Signed in right now lists: the student page shows which students are currently signed in, and the tutor page shows which tutors are clocked in right now. When someone signs out they disappear from the list. This way everyone gets confirmation their sign in actually worked with just a glance.
+- Admin dashboard: view all student session records and tutor attendance, filter to students only / tutors only / all, search student records by student email ID or class ID, and delete session records.
+- Full CRUD on session attendance: create (sign in), read (dashboard and current lists), update (sign out sets departure), delete (admin delete button).
+
+## Setup and Run Instructions
+
+Prerequisites: Node.js, npm, and PostgreSQL installed and running.
+
+1. Create the database. Download and follow the instructions in "making the database.docx" from https://github.com/hurbgh/TutorLab-Management-System. It is the database I made in my previous databases course, same tables as listed in the Database Overview below.
+2. In a terminal in server/, run:
+   ```
+   npm install
+   ```
+3. Make a server/.env file (see server/.env.example for the variable names, never commit the real .env):
+   ```
+   PGHOST=localhost
+   PGPORT=5432
+   PGDATABASE=your_database_name
+   PGUSER=your_postgres_user
+   PGPASSWORD=your_postgres_password
+   ```
+4. Start the API server (from server/):
+   ```
+   npm start
+   ```
+   The API runs at http://localhost:3001.
+5. Open a second terminal in the root folder:
+   ```
+   npm install
+   npm run dev
+   ```
+6. Open the localhost URL that Vite prints (for example http://localhost:5173).
+
+## API Documentation
+
+| Method | Path | Purpose | Example request / response |
+|---|---|---|---|
+| GET | /api/sessions | All student session records, newest first | Response: `[{"session_ID": 63, "date": "2026-12-13", "student_email_id": "jd123", "arrival": "18:57:59", "departure": null, "class_id": "MATH-324", "tutor_email_id": null}]` |
+| POST | /api/sessions | New student sign in | Body: `{"student_email_id": "jd123", "class_id": "MATH-221"}` → 201 with created row. Missing student or class ID → 400. Already signed in today → 409. |
+| PATCH | /api/sessions/signout | Sign a student out (stamps departure on today's open session) | Body: `{"student_email_id": "jd123"}` → 200 with updated row. No open session today → 404. |
+| PATCH | /api/sessions/:id | Update a session record (departure or class) | Body: `{"departure": "20:15:00"}` → 200. Unknown ID → 404. |
+| DELETE | /api/sessions/:id | Delete a session record | 204 on success. Unknown ID → 404. |
+| GET | /api/sessions/current | Students signed in right now (today, no departure yet) | Response: array of open sessions |
+| POST | /api/tutors/clock-in | Tutor clock in for today | Body: `{"tutor_email_id": "ab995"}` → 201. Missing ID → 400. |
+| PATCH | /api/tutors/clock-out | Tutor clock out (stamps departure on today's open shift) | Body: `{"tutor_email_id": "ab995"}` → 200. No open shift today → 404. |
+| GET | /api/tutors/attendance | All tutor attendance records | Response: array of tutor attendance rows |
+| GET | /api/tutors/current | Tutors clocked in right now | Response: array of open shifts |
+
+## Database Overview
+
+| Table | Purpose | Key columns |
+|---|---|---|
+| student | Student records | student_email_id (PK), full_name, athlete |
+| tutor | Tutor profiles | tutor_email_id (PK), full_name, phone_number |
+| classes | Available courses | class_id (PK), class_name |
+| enrollment | Student class enrollments | class_id (FK), section, semester, student_email_id (FK), professor |
+| session_attendance | Student tutoring visits | session_id (PK), date, student_email_id (FK), arrival, departure, class_id (FK), tutor_email_id (FK) |
+| tutor_attendance | Tutor shift clock ins | id (PK), date, arrival, departure, tutor_email_id (FK), unique per (date, tutor) |
+
+Relationships: session_attendance references student, classes and tutor. enrollment references student and classes. tutor_attendance references tutor.
+
+A session record starts with arrival filled and departure NULL. That NULL departure is what the "signed in right now" list and the sign out query both key off of: departure IS NULL and date = CURRENT_DATE means the student is still here. This is the same design I used in the Python version.
+
+All database operations use parameterized queries ($1, $2...) so SQL injection is not possible, and the sign in date/time come from the database itself (CURRENT_DATE / CURRENT_TIME) instead of the frontend, which is more reliable (see known issues for the bug that taught me this).
+
+## Testing
+![Test Success](newImages/testSuccess.png)
+As we can see. Tests ran successfully.
+
+### Automated tests
+
+The API has 8 automated tests (Vitest + Supertest) that run against a separate test database called tutorlab_test, never the real one. There is a safety guard in the test setup that refuses to run on any other database (it saved my real data once when the config file was misnamed).
+
+1. Create a database tutorlab_test with the same tables as the main database (same CREATE TABLE statements).
+2. Run from the server/ folder:
+   ```
+   npm test
+   ```
+
+Covered: each main route's success and error cases (200, 201, 400, 404, 409), blank input saving nothing, the duplicate sign in rule, and checking rows directly in the database to prove writes really saved.
+
+### Manual test plan
+
+| # | Workflow | Steps | Expected result | Result |
+|---|---|---|---|---|
+| 1 | Student signs in | Enter jd123 / John Doe, Look Up, pick a course, Confirm | Record saved, student appears in "Signed in right now" list | Pass |
+| 2 | Duplicate sign in blocked | Sign same student in again | Red error: "This student is already signed in today", no second row | Pass |
+| 3 | Student signs out | Enter student ID on Sign Out form | Departure time message, student leaves the current list | Pass |
+| 4 | Double sign out blocked | Sign out same student again | Error: "No open session found for this student today" | Pass |
+| 5 | Tutor clocks in | Enter tutor ID, Clock In | Tutor appears in "Clocked in right now" list | Pass |
+| 6 | Tutor clocks out | Enter tutor ID on Clock Out form | Departure saved, tutor leaves the list | Pass |
+| 7 | Persistence | Refresh browser | All records still there, data comes from PostgreSQL | Pass |
+| 8 | Admin search | Type a student ID or class ID | Table narrows to matching records, nonsense search shows "No records match" | Pass |
+| 9 | Admin filter | Click Students Only / Tutors Only / All | Only the chosen section shows | Pass |
+| 10 | Admin delete | Click Delete on a row | Row disappears and stays gone after refresh | Pass |
+
+## Security Practices
+
+- Parameterized queries everywhere, no string-built SQL
+- Server side validation on every write route, never trusting the frontend alone
+- Database credentials in .env which is gitignored, .env.example shows the variable names without real values
+- CORS limited to my frontend origin instead of allowing everything
+- Error responses are generic messages, stack traces only print in the server console
+- No user accounts/passwords stored in this version, see known issues
+
+## Known Issues and Future Improvements
+
+- Student/tutor lookup on the sign in screens checks against the roster data in the frontend instead of querying the student and tutor tables through the API. Moving that check server side is my top future improvement.
+- The admin dashboard has no username/password login yet. Adding authentication with bcrypt hashed passwords is planned but I ran out of time and decided a working app without it was better than a half broken login.
+- Fun bug story: the frontend originally sent the date using toISOString() which is UTC. In my timezone that meant evening sign ins got stored as TOMORROW's date, so sign out (which compares against the database's CURRENT_DATE) could not find the session and the duplicate check let double sign ins through. Fixed by having the database stamp CURRENT_DATE itself and never trusting the client date, and I deleted the bad rows with the admin delete feature. Lesson learned: the database, not the browser, decides what today is.
+- The GitHub Pages prototype does not work because the PostgreSQL database only runs locally.
+
+## AI Use Statement
+
+I used Google Gemini while translating my Python CLI project into React and Express. I wrote the SQL myself from my previous database course, and used AI for fixing syntax errors and hidden typos that made code render but not work, understanding Express and pg syntax when my queries failed, learning JavaScript date functions I did not know existed, and explaining React concepts that did not click for me from the slides. I have put AI disclosure comments in the code where it helped. What I learned: AI is very good at finding small mechanical mistakes and explaining why something failed, but pasting its code wholesale caused my worst bugs (duplicate route definitions, a stray backtick that swallowed a whole function, and the UTC date bug). The parts I understand best are the ones I fought through myself: the SQL WHERE clauses, the REST route design, and the database relationships. I got its help me in making the table in this markdown document. The grammer is better and spelling too because I wrote this first in microsoft word, and then with help of AI translated the table over into markdown without looking broken.
+
+## Live URL
+
+Prototype (frontend only, does not work without the local database): https://hurbgh.github.io/-CS499-MathTutorLabManager/
+
+The full application runs locally by following the setup instructions above.
+
 ## Milestone 3
 Live prototype: https://hurbgh.github.io/-CS499-MathTutorLabManager/
 Note: It does not work because my database is not uploaded with it.
