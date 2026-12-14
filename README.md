@@ -4,9 +4,9 @@ This is a tutoring service manager for a mathematics tutoring lab. Students sign
 
 It solves the problem of paper sign-in sheets: bad handwriting, forgotten signatures, people signing for friends who were not there, and professors having to dig through stacks of sheets to see if a student came to tutoring.
 
-![Student sign in page](newImages\Screenshot_13-12-2026_203432_localhost.jpeg)
-![Tutor Clock in page](newImages\Screenshot_13-12-2026_203619_localhost.jpeg)
-![Admin dashboard](newImages\Screenshot_13-12-2026_203648_localhost.jpeg)
+![Student sign in page](newImages/student.jpeg)
+![Tutor Clock in page](newImages/tutor.jpeg)
+![Admin dashboard](newImages/admin.jpeg)
 
 
 ## Technologies Used
